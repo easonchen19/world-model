@@ -223,12 +223,13 @@
       const g = el('g', { class: `node${link ? ' link' : ''}` }, gN);
       if (link) { g.setAttribute('data-v', `skill:${nd.sk}`); g.setAttribute('tabindex', 0); g.setAttribute('role', 'button'); }
       el('rect', { x: nd.x, y: nd.y, width: nd.w, height: nodeH, rx: 7 }, g);
-      const room = nd.w - (link ? 28 : 14);
+      const room = nd.w - (link ? 34 : 14);
       let fs = 11.5, label = nd.label;
       while (fs > 9.5 && tw(label, fs) > room) fs -= 0.5;
       if (tw(label, fs) > room) { while (label.length > 3 && tw(label + '…', fs) > room) label = label.slice(0, -1); label += '…'; }
-      const cx = nd.x + nd.w / 2 + (link ? 5 : 0);
-      if (link) el('circle', { cx: cx - tw(label, fs) / 2 - 8, cy: nd.y + nodeH / 2, r: 3, class: 'ndot' }, g);
+      const cx = nd.x + nd.w / 2 + (link ? 8 : 0), ix = cx - tw(label, fs) / 2 - 12, cy = nd.y + nodeH / 2;
+      if (link && link.logo) { el('circle', { cx: ix, cy, r: 8, fill: '#fff' }, g); svgImage(g, link.logo, ix - 5.5, cy - 5.5, 11); }
+      else if (link) el('circle', { cx: ix, cy, r: 3, class: 'ndot' }, g);
       txt(g, cx, nd.y + nodeH / 2 + fs * 0.36, label, 'nlabel', 'middle', fs);
       if (label !== nd.label) g.setAttribute('data-tip', esc(nd.label));
     });
@@ -292,12 +293,171 @@
     }
   }
 
+  /* ── logos ──────────────────────────────────────────── */
+  const mono = label => {
+    if (label.length <= 4) return label;
+    const caps = label.replace(/[^A-Z]/g, '');
+    if (caps.length >= 2) return caps.slice(0, 3);
+    const w = label.split(/\s+/);
+    return (w.length > 1 ? w.map(x => x[0]).join('') : label.slice(0, 2)).toUpperCase().slice(0, 3);
+  };
+  const skillIcon = (id, cls = '') => {
+    const s = R.skills[id];
+    return `<span class="ico ${cls}">${s.logo ? `<img src="${esc(s.logo)}" alt="" loading="lazy">` : `<b>${esc(mono(s.label))}</b>`}</span>`;
+  };
+  const coLogo = (r, cls = 'co-logo') => {
+    const square = r.logoShape === 'square';
+    return `<span class="${cls}${square ? ' square' : ''}">${r.logo ? `<img src="${esc(r.logo)}" alt="${esc(r.company)} logo" loading="lazy">` : `<b>${esc(r.short)}</b>`}</span>`;
+  };
+  const svgImage = (parent, href, x, y, size) => {
+    const im = el('image', { x, y, width: size, height: size, preserveAspectRatio: 'xMidYMid meet' }, parent);
+    im.setAttribute('href', href);
+    im.setAttributeNS(XLINK, 'xlink:href', href);
+    return im;
+  };
+
+  /* ── dashboards, drawn in the style of the real tool ── */
+  const TOOL = { grafana: 'Grafana', airflow: 'Airflow', sisense: 'Sisense', streamlit: 'Streamlit' };
+  const GF = { green: '#73BF69', blue: '#5794F2', purple: '#B877D9', orange: '#FF9830', red: '#F2495C' };  // Grafana classic palette
+  const AF_OP = { PythonOperator: ['#ffefeb', '#000'], SparkSubmitOperator: ['#FF9933', '#000'], DatabricksSubmitRunOperator: ['#1CB1C2', '#fff'] };  // operators' ui_color / ui_fgcolor
+  const target = x => (x.metric ? `metric:${x.metric}` : x.concept ? `concept:${x.concept}` : x.skill ? `skill:${x.skill}` : '');
+  const clickable = x => (target(x) ? ` data-v="${target(x)}" role="button" tabindex="0"` : '');
+
+  function grafanaHTML(d) {
+    const panel = p => {
+      if (p.type === 'step') {
+        return `<div class="gf-panel gf-wide"${clickable(p)}><div class="gf-ph">${esc(p.title)}</div><div class="gf-ts" data-from="${p.from}" data-to="${p.to}"></div><div class="gf-leg"><i></i>Staleness ratio</div></div>`;
+      }
+      const v = p.display || R.metrics[p.metric].value;
+      return `<div class="gf-panel"${clickable(p)}><div class="gf-ph">${esc(p.title)}</div><div class="gf-sv" style="color:${GF[p.color] || GF.green}" data-count="${esc(v)}">${esc(v)}</div><div class="gf-sub">${esc(p.sub || '')}</div></div>`;
+    };
+    return `<div class="gf">
+      <div class="gf-top"><img class="gf-logo" src="logos/grafana.svg" alt="Grafana"><span class="gf-crumb">Dashboards › ${esc(d.folder || 'General')} › <b>${esc(d.title)}</b></span><span class="gf-time">Before → after</span></div>
+      <div class="gf-grid">${d.panels.map(panel).join('')}</div></div>`;
+  }
+
+  function stepChart(host) {
+    const from = +host.dataset.from, to = +host.dataset.to;
+    const W = widthOf(host), H = 112, l = 28, r = 6, t = 6, b = 18;
+    const s = svgRoot(host, W, H, 'gf-chart');
+    const y = v => t + (1 - v / 100) * (H - t - b), x0 = l, x1 = W - r, xm = x0 + (x1 - x0) * 0.5;
+    [0, 50, 100].forEach(v => { el('line', { x1: x0, x2: x1, y1: y(v), y2: y(v), class: 'gf-grid-l' }, s); txt(s, x0 - 6, y(v) + 3.5, String(v), 'gf-ax', 'end'); });
+    txt(s, (x0 + xm) / 2, H - 4, 'before redesign', 'gf-ax', 'middle');
+    txt(s, (xm + x1) / 2, H - 4, 'after redesign', 'gf-ax', 'middle');
+    const gid = uid('gfg'), defs = el('defs', {}, s), lg = el('linearGradient', { id: gid, x1: 0, x2: 0, y1: 0, y2: 1 }, defs);
+    el('stop', { offset: '0%', 'stop-color': GF.green, 'stop-opacity': 0.35 }, lg);
+    el('stop', { offset: '100%', 'stop-color': GF.green, 'stop-opacity': 0 }, lg);
+    const line = `M${x0},${y(from)} H${xm} V${y(to)} H${x1}`;
+    el('path', { d: `${line} V${y(0)} H${x0} Z`, fill: `url(#${gid})` }, s);
+    el('path', { d: line, class: 'gf-line' }, s);
+  }
+
+  function airflowHTML(d) {
+    const ops = [...new Set(d.levels.flat().map(tk => tk.op))];
+    return `<div class="af">
+      <div class="af-nav"><img src="logos/airflow.svg" alt="Airflow"><b>Airflow</b><span>DAGs</span><span>Datasets</span><span>Browse</span><span>Admin</span></div>
+      <div class="af-head"><span class="af-tgl" title="Active"></span><span class="af-dag"><small>DAG:</small> ${esc(d.dag)}</span>${(d.tags || []).map(tg => `<span class="af-tag">${esc(tg)}</span>`).join('')}</div>
+      <div class="af-tabs"><span>Grid</span><span class="on">Graph</span><span>Calendar</span><span>Code</span></div>
+      <div class="af-legend">${ops.map(o => `<span style="background:${AF_OP[o][0]};color:${AF_OP[o][1]}">${esc(o)}</span>`).join('')}</div>
+      <div class="af-graph"></div>
+      ${d.outcomes ? `<div class="af-out">${d.outcomes.map(m => `<button class="af-o" data-v="metric:${m}"><b>${esc(R.metrics[m].value)}</b> ${esc(R.metrics[m].label)}</button>`).join('')}</div>` : ''}
+    </div>`;
+  }
+
+  function dagGraph(host, d) {
+    const W = widthOf(host), nodeH = 36, rowH = 58, pad = 8, top = 6;
+    const H = top + (d.levels.length - 1) * rowH + nodeH + 8;
+    const s = svgRoot(host, W, H, 'af-svg');
+    const aid = uid('afa'), mk = el('marker', { id: aid, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' }, el('defs', {}, s));
+    el('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#8b8b8b' }, mk);
+    const gE = el('g', {}, s), gN = el('g', {}, s);
+    const pos = d.levels.map((lvl, i) => {
+      const n = lvl.length, gap = 10, w = Math.min(178, (W - pad * 2 - gap * (n - 1)) / n);
+      const x0 = (W - (n * w + gap * (n - 1))) / 2;
+      return lvl.map((tk, j) => ({ ...tk, x: x0 + j * (w + gap), y: top + i * rowH, w }));
+    });
+    for (let i = 0; i < pos.length - 1; i++) for (const a of pos[i]) for (const b of pos[i + 1]) {
+      const ax = a.x + a.w / 2, ay = a.y + nodeH, bx = b.x + b.w / 2, by = b.y - 2;
+      el('path', { d: `M${ax},${ay} C${ax},${ay + 14} ${bx},${by - 14} ${bx},${by}`, class: 'af-edge', 'marker-end': `url(#${aid})` }, gE);
+    }
+    pos.flat().forEach(tk => {
+      const [fill, fg] = AF_OP[tk.op] || ['#fff', '#000'];
+      const link = tk.skill && R.skills[tk.skill];
+      const g = el('g', { class: `af-node${link ? ' link' : ''}` }, gN);
+      if (link) { g.setAttribute('data-v', `skill:${tk.skill}`); g.setAttribute('tabindex', 0); g.setAttribute('role', 'button'); }
+      el('rect', { x: tk.x, y: tk.y, width: tk.w, height: nodeH, rx: 5, fill }, g);
+      const room = tk.w - (link && link.logo ? 30 : 14);
+      let fs = 11.5;
+      while (fs > 9 && tw(tk.id, fs, 600) > room) fs -= 0.5;
+      txt(g, tk.x + 8, tk.y + 15, tk.id, 'af-id', 'start', fs).setAttribute('fill', fg);
+      txt(g, tk.x + 8, tk.y + 28, tk.op, 'af-op', 'start').setAttribute('fill', fg);
+      if (link && link.logo) {
+        el('circle', { cx: tk.x + tk.w - 14, cy: tk.y + nodeH / 2, r: 9, fill: '#fff' }, g);
+        svgImage(g, link.logo, tk.x + tk.w - 20, tk.y + nodeH / 2 - 6, 12);
+      }
+    });
+  }
+
+  function sisenseHTML(d) {
+    const widget = x => {
+      const m = x.metric && R.metrics[x.metric], v = x.value || m.value;
+      return `<div class="ss-w"${clickable(x)}><div class="ss-wt">${esc(x.title)}</div><div class="ss-v" data-count="${esc(v)}">${esc(v)}</div><div class="ss-s">${esc(x.sub || '')}</div></div>`;
+    };
+    return `<div class="ss"><div class="ss-top"><img src="logos/sisense.svg" alt="Sisense" class="ss-logo"><span class="ss-sep"></span><span class="ss-title">${esc(d.title)}</span></div><div class="ss-grid">${d.widgets.map(widget).join('')}</div></div>`;
+  }
+
+  function streamlitHTML(d) {
+    const metric = x => {
+      const m = x.metric && R.metrics[x.metric];
+      return `<div class="st-m"${clickable(x)}><div class="st-ml">${esc(x.label)}</div><div class="st-mv"${m ? ` data-count="${esc(m.value)}"` : ''}>${esc(m ? m.value : x.value)}</div>${x.sub ? `<div class="st-md">${esc(x.sub)}</div>` : ''}</div>`;
+    };
+    return `<div class="st">
+      <div class="st-top"><span class="st-side" aria-hidden="true">»</span><span class="st-file">${esc(d.file || 'app.py')}</span><span class="st-deploy">Deploy</span><span class="st-menu" aria-hidden="true">⋮</span></div>
+      <div class="st-body">
+        <div class="st-h1">${esc(d.title)}</div>
+        <div class="st-cap">${esc(d.caption || '')}</div>
+        <div class="st-cols">${d.metrics.map(metric).join('')}</div>
+        <div class="st-status"><div class="st-sh"><span class="st-ok">✓</span>Agent pipeline<span class="st-sx">Complete</span></div><ol>${d.steps.map(x => `<li><span class="st-ok">✓</span>${esc(x)}</li>`).join('')}</ol></div>
+      </div>
+      <div class="st-foot">Made with <img src="logos/streamlit.svg" alt=""> Streamlit</div>
+    </div>`;
+  }
+
+  function siteHTML(d) {
+    const host = new URL(d.url).host.replace(/^www\./, '');
+    return `<a class="site" href="${esc(d.url)}" target="_blank" rel="noopener">
+      <div class="site-bar"><i></i><i></i><i></i><span class="site-url">${esc(host)}</span><span class="site-go">Open ↗</span></div>
+      <img src="${esc(d.image)}" alt="${esc(host)} homepage" loading="lazy"></a>`;
+  }
+
+  function dashCard(r) {
+    const d = r.dashboard;
+    if (!d) return '';
+    if (d.tool === 'site') return `<section class="card"><h3>${esc(d.title)} · ${esc(r.short)}</h3>${siteHTML(d)}<p class="foot">Screenshot of the live site, ${esc(d.captured)}. Click it to open the site.</p></section>`;
+    const body = { grafana: grafanaHTML, airflow: airflowHTML, sisense: sisenseHTML, streamlit: streamlitHTML }[d.tool](d);
+    const foot = {
+      grafana: `Recreated in Grafana's style. Every number comes from the resume; no ${esc(r.short)} data is shown.`,
+      airflow: "Recreated in Airflow's graph view, with Airflow's own operator colours. Task names sketch the pipeline the resume describes.",
+      sisense: "Recreated in Sisense's style. Every number comes from the resume.",
+      streamlit: "Recreated in Streamlit's style. The figures and steps come from the resume.",
+    }[d.tool];
+    return `<section class="card"><h3>${TOOL[d.tool]} view · ${esc(r.short)}</h3><div class="dash" data-dash="${r.id}">${body}</div><p class="foot">${foot}</p></section>`;
+  }
+  const dashRolesFor = skillId => R.roles.filter(r => r.dashboard && (r.dashboard.skills || []).includes(skillId));
+  function mountDash(root) {
+    $$('[data-dash]', root).forEach(h => {
+      const d = ROLE[h.dataset.dash].dashboard;
+      if (d.tool === 'grafana') $$('.gf-ts', h).forEach(stepChart);
+      if (d.tool === 'airflow') dagGraph($('.af-graph', h), d);
+    });
+  }
+
   /* ── panel pieces ───────────────────────────────────── */
   const tile = (id, withRole = true) => {
     const m = R.metrics[id], r = homeRole(id);
     return `<button class="tile" data-v="metric:${id}"><span class="tv" data-count="${esc(m.value)}">${esc(m.value)}</span><span class="tl">${esc(m.label)}</span>${withRole && r ? `<span class="ta">${esc(r.short)}</span>` : ''}</button>`;
   };
-  const chip = (kind, id, extra = '') => `<button class="chip c-${CLS[kind]}" data-v="${kind}:${id}">${esc(kind === 'skill' ? R.skills[id].label : kind === 'concept' ? R.concepts[id].label : R.metrics[id].value)}${extra}</button>`;
+  const chip = (kind, id, extra = '') => `<button class="chip c-${CLS[kind]}${kind === 'skill' ? ' has-ico' : ''}" data-v="${kind}:${id}">${kind === 'skill' ? skillIcon(id) : ''}${esc(kind === 'skill' ? R.skills[id].label : kind === 'concept' ? R.concepts[id].label : R.metrics[id].value)}${extra}</button>`;
   const quote = (roleId, bi, focus, kind) => `<button class="quote" data-goto="b-${roleId}-${bi}" style="--c:var(--${CLS[kind] || 'stack'})"><span class="qat">${esc(ROLE[roleId].short)}</span>${plain(ROLE[roleId].bullets[bi], focus)}</button>`;
   const stat = (v, l) => `<div class="stat"><b data-count="${esc(v)}">${esc(v)}</b><span>${esc(l)}</span></div>`;
   const eyebrow = (kind, s) => `<div class="eyebrow" style="--c:var(--${kind})"><i></i>${esc(s)}</div>`;
@@ -306,7 +466,7 @@
     if (!c || !c.diagram) return '';
     const hasLinks = c.diagram.type === 'flow' && c.diagram.stages.some(st => st.nodes.some(nd => nd.includes('|')));
     return `<section class="card"><h3>${esc(title || c.label)}</h3><div class="chart-host" data-diagram="${cid}"></div>
-      <p class="foot">${c.diagram.caption ? esc(c.diagram.caption) + ' · ' : ''}Schematic drawn from the resume text${hasLinks ? ' · nodes with a blue dot open that technology' : ''}.</p></section>`;
+      <p class="foot">${c.diagram.caption ? esc(c.diagram.caption) + ' · ' : ''}Schematic drawn from the resume text${hasLinks ? ' · click a logo node to open that technology' : ''}.</p></section>`;
   };
   const mountDiagrams = root => {
     const stops = [];
@@ -330,6 +490,7 @@
           <h2 class="ptitle">${esc(p.name)}</h2>
           <p class="psub">${esc(p.headline)}</p>
           <div class="stats">${stat(`${yrs}+`, 'years shipping')}${stat(String(R.roles.length), 'companies')}${stat(String(R.roles.filter(r => r.kind === 'founder').length), 'startups founded')}${stat(String(Object.keys(R.skills).length), 'technologies')}</div>
+          <section class="card"><h3>Where I've built</h3><div class="cos">${R.roles.map(r => `<button class="co-tile${r.logoShape === 'square' ? ' square' : ''}" data-v="role:${r.id}" data-tip="<b>${esc(r.company)}</b><br><span class='m'>${esc(r.title)}</span>">${r.logo ? `<img src="${esc(r.logo)}" alt="${esc(r.company)}">` : `<b>${esc(r.short)}</b>`}${r.logoShape === 'square' ? `<span>${esc(r.short)}</span>` : ''}</button>`).join('')}</div></section>
           <section class="card"><h3>Career timeline</h3><div class="chart-host" data-chart="gantt"></div></section>
           <section class="card"><h3>Headline impact</h3><div class="tiles">${R.overview.impact.map(id => tile(id)).join('')}</div></section>
           <section class="card"><h3>Stack by role</h3><p class="note">Hover a cell to find those technologies in the resume.</p><div class="chart-host" data-chart="heat"></div></section>`,
@@ -345,11 +506,11 @@
         crumb: r.company,
         html: `
           ${eyebrow('stack', `Experience · ${r.kind === 'founder' ? 'Founder' : 'Engineering'}`)}
-          <h2 class="ptitle">${esc(r.company)}</h2>
-          <p class="psub">${esc(r.title)}</p>
-          <div class="meta">${fmt(r.start)} – ${fmt(r.end)} · ${span(months(r))} · ${esc(r.location)}</div>
-          ${roleMetrics[id].length ? `<div class="tiles in-card">${roleMetrics[id].map(m => tile(m, false)).join('')}</div>` : ''}
-          ${diagramCard(r.primary)}
+          <div class="ident">${coLogo(r)}<div><h2 class="ptitle">${esc(r.company)}</h2><p class="psub">${esc(r.title)}</p></div></div>
+          <div class="meta">${fmt(r.start)} – ${fmt(r.end)} · ${span(months(r))} · ${esc(r.location)}${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(new URL(r.url).host.replace(/^www\./, ''))} ↗</a>` : ''}</div>
+          ${roleMetrics[id].length && (!r.dashboard || r.dashboard.tool === 'site') ? `<div class="tiles in-card">${roleMetrics[id].map(m => tile(m, false)).join('')}</div>` : ''}
+          ${dashCard(r)}
+          ${diagramCard(r.primary, `How it fits together · ${R.concepts[r.primary].label}`)}
           ${others.length ? `<section class="card"><h3>More projects here</h3><div class="chips">${others.map(c => chip('concept', c)).join('')}</div></section>` : ''}
           <section class="card"><h3>Stack</h3>${groups.map(([g, s]) => `<div class="grp"><span class="grp-l">${esc(g.label)}</span><div class="chips">${s.map(k => chip('skill', k)).join('')}</div></div>`).join('')}</section>
           <section class="card"><h3>In the arc of the career</h3><div class="chart-host" data-chart="gantt"></div></section>`,
@@ -367,8 +528,9 @@
         crumb: s.label,
         html: `
           ${eyebrow('stack', `Stack · ${groupOf(id).label}`)}
-          <h2 class="ptitle">${esc(s.label)}</h2>
-          <p class="psub">Named in ${roles.length} role${roles.length > 1 ? 's' : ''} · ${span(total)} in those roles</p>
+          <div class="ident">${skillIcon(id, 'lg')}<div><h2 class="ptitle">${esc(s.label)}</h2><p class="psub">Named in ${roles.length} role${roles.length > 1 ? 's' : ''} · ${span(total)} in those roles</p></div></div>
+          ${s.note ? `<div class="meta">${esc(s.note)}</div>` : ''}
+          ${dashRolesFor(id).map(dashCard).join('')}
           <section class="card"><h3>Where it shows up</h3><div class="chart-host" data-chart="gantt"></div></section>
           <section class="card"><h3>Mentioned in</h3>${mentions.map(p => quote(p.role, p.bi, id, 'skill')).join('')}</section>
           ${paired.length ? `<section class="card"><h3>Used alongside</h3><div class="chips">${paired.map(k => chip('skill', k)).join('')}</div></section>` : ''}`,
@@ -451,6 +613,7 @@
     $('#crumb-cur').textContent = view.crumb;
     panel.classList.toggle('is-overview', kind === 'overview');
     cleanup = (view.mount && view.mount(pb.firstElementChild)) || null;
+    mountDash(pb);
     countUps(pb);
     applyLight(lightFor(v));
     lastW = pb.clientWidth;

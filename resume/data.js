@@ -10,6 +10,9 @@
    graph to the conversational agent. Rename ids only on purpose.
 
    Diagram nodes: "Label" or "Label|skillId" (the second makes the node clickable).
+   Logos: skills and roles take an optional logo path. Role dashboards are drawn in the
+   style of the real tool (grafana · airflow · sisense · streamlit) or show a screenshot
+   (site). Their numbers come from the metrics below, never from anywhere else.
    ───────────────────────────────────────────────────────────────────────────── */
 
 window.RESUME = {
@@ -34,48 +37,48 @@ window.RESUME = {
   ],
 
   skills: {
-    cpp: { label: "C++", group: "lang" },
-    python: { label: "Python", group: "lang" },
-    js: { label: "JavaScript", group: "lang" },
-    ts: { label: "TypeScript", group: "lang" },
+    cpp: { label: "C++", group: "lang", logo: "logos/cpp.svg" },
+    python: { label: "Python", group: "lang", logo: "logos/python.svg" },
+    js: { label: "JavaScript", group: "lang", logo: "logos/js.svg" },
+    ts: { label: "TypeScript", group: "lang", logo: "logos/ts.svg" },
 
-    claude: { label: "Claude", group: "ai" },
+    claude: { label: "Claude", group: "ai", logo: "logos/claude.svg" },
     openai: { label: "OpenAI", group: "ai" },
-    gemini: { label: "Gemini", group: "ai" },
-    pytorch: { label: "PyTorch", group: "ai" },
-    langchain: { label: "LangChain", group: "ai" },
+    gemini: { label: "Gemini", group: "ai", logo: "logos/gemini.svg" },
+    pytorch: { label: "PyTorch", group: "ai", logo: "logos/pytorch.svg" },
+    langchain: { label: "LangChain", group: "ai", logo: "logos/langchain.svg" },
     rag: { label: "RAG", group: "ai" },
     vectorstore: { label: "Vector store", group: "ai" },
 
-    react: { label: "React", group: "app" },
-    node: { label: "Node.js", group: "app" },
-    streamlit: { label: "Streamlit", group: "app" },
-    fastapi: { label: "FastAPI", group: "app" },
-    supabase: { label: "Supabase", group: "app" },
+    react: { label: "React", group: "app", logo: "logos/react.svg" },
+    node: { label: "Node.js", group: "app", logo: "logos/node.svg" },
+    streamlit: { label: "Streamlit", group: "app", logo: "logos/streamlit.svg" },
+    fastapi: { label: "FastAPI", group: "app", logo: "logos/fastapi.svg" },
+    supabase: { label: "Supabase", group: "app", logo: "logos/supabase.svg" },
 
-    pyspark: { label: "PySpark", group: "pipe" },
-    databricks: { label: "Databricks", group: "pipe" },
-    airflow: { label: "Airflow", group: "pipe" },
-    looker: { label: "Looker", group: "pipe" },
-    sisense: { label: "Sisense", group: "pipe" },
+    pyspark: { label: "PySpark", group: "pipe", logo: "logos/pyspark.svg" },
+    databricks: { label: "Databricks", group: "pipe", logo: "logos/databricks.svg" },
+    airflow: { label: "Airflow", group: "pipe", logo: "logos/airflow.svg" },
+    looker: { label: "Looker", group: "pipe", logo: "logos/looker.svg" },
+    sisense: { label: "Sisense", group: "pipe", logo: "logos/sisense.svg" },
 
-    mongodb: { label: "MongoDB", group: "db" },
+    mongodb: { label: "MongoDB", group: "db", logo: "logos/mongodb.svg" },
     sqlserver: { label: "SQL Server", group: "db" },
-    cassandra: { label: "Cassandra", group: "db" },
-    redis: { label: "Redis", group: "db" },
+    cassandra: { label: "Cassandra", group: "db", logo: "logos/cassandra.svg" },
+    redis: { label: "Redis", group: "db", logo: "logos/redis.svg" },
 
-    kafka: { label: "Kafka", group: "msg" },
-    mbus: { label: "MBUS", group: "msg" },
-    rabbitmq: { label: "RabbitMQ", group: "msg" },
+    kafka: { label: "Kafka", group: "msg", logo: "logos/kafka.svg" },
+    mbus: { label: "MBUS", group: "msg", note: "Bloomberg internal messaging bus" },
+    rabbitmq: { label: "RabbitMQ", group: "msg", logo: "logos/rabbitmq.svg" },
 
-    guts: { label: "GUTS", group: "obs" },
-    grafana: { label: "Grafana", group: "obs" },
-    splunk: { label: "Splunk", group: "obs" },
-    humio: { label: "Humio", group: "obs" },
+    guts: { label: "GUTS", group: "obs", note: "Bloomberg internal metrics system" },
+    grafana: { label: "Grafana", group: "obs", logo: "logos/grafana.svg" },
+    splunk: { label: "Splunk", group: "obs", logo: "logos/splunk.svg" },
+    humio: { label: "Humio", group: "obs", logo: "logos/humio.png", note: "now CrowdStrike Falcon LogScale" },
 
     aws: { label: "AWS", group: "cloud" },
     s3: { label: "S3", group: "cloud" },
-    k8s: { label: "Kubernetes", group: "cloud" },
+    k8s: { label: "Kubernetes", group: "cloud", logo: "logos/k8s.svg" },
   },
 
   /* viz: dots {n, unit} · reduction {pct, measure} · hero {} */
@@ -179,6 +182,8 @@ window.RESUME = {
       id: "jaguar", company: "Jaguar AI", short: "Jaguar AI", abbr: "Jaguar", title: "Founder",
       start: "2025-12", end: null, location: "San Francisco, CA", kind: "founder",
       primary: "jaguar_product",
+      logo: "logos/co-jaguar.png", logoShape: "square", url: "https://www.jaguarai.ai/",
+      dashboard: { tool: "site", title: "Live product", url: "https://www.jaguarai.ai/", image: "shots/jaguarai.jpg", captured: "Dec 2026" },
       bullets: [
         "JaguarAI is an {AI CTO for non-technical founders|jaguar_product}, guiding when to build what, and at what scale.",
         "Conducted market and tech research to build the product end to end, attracting {>100 users|jaguar_users}.",
@@ -189,6 +194,13 @@ window.RESUME = {
       id: "llg", company: "LLG AI", short: "LLG AI", abbr: "LLG", title: "Co-Founder & CTO",
       start: "2024-11", end: "2025-07", location: "New York, NY", kind: "founder",
       primary: "llg_product",
+      dashboard: {
+        tool: "streamlit", title: "M&A event monitor", file: "app.py",
+        caption: "Agentic AI for investors · RAG over a vector store",
+        metrics: [{ label: "Daily active users", metric: "llg_dau" }, { label: "Built", value: "End to end", sub: "frontend · backend · models · DB" }],
+        steps: ["Monitor M&A events", "Retrieve context with RAG", "Analyze with AI agents", "Brief investors"],
+        skills: ["streamlit"],
+      },
       bullets: [
         "LLG is an {agentic AI platform for investors|llg_product}, where M&A events are monitored and analyzed by AI.",
         "In charge of the entire development — frontend, backend, models and database — growing to {500+ DAUs|llg_dau}.",
@@ -199,6 +211,18 @@ window.RESUME = {
       id: "bloomberg", company: "Bloomberg LP", short: "Bloomberg", abbr: "Bloomberg", title: "Senior Software Engineer / Infra Lead",
       start: "2022-08", end: "2024-08", location: "New York, NY", kind: "engineer",
       primary: "sdbg",
+      logo: "logos/co-bloomberg.svg",
+      dashboard: {
+        tool: "grafana", title: "SDBG <GO> · cache health", folder: "Infra",
+        panels: [
+          { type: "stat", title: "Cache staleness ratio", metric: "staleness", display: "−86.77%", sub: "after the redesign", color: "green" },
+          { type: "stat", title: "SDBG <GO> users", metric: "sdbg_engineers", sub: "internal engineers", color: "blue" },
+          { type: "step", title: "Staleness ratio · indexed, before = 100", metric: "staleness", from: 100, to: 13.23 },
+          { type: "stat", title: "Monitoring pipeline", concept: "monitoring", display: "TBs", sub: "GUTS metrics · logs", color: "purple" },
+          { type: "stat", title: "Messaging redesign", concept: "fanout", display: "Fan-out", sub: "reliable · dynamic clients", color: "orange" },
+        ],
+        skills: ["grafana", "guts"],
+      },
       bullets: [
         "Led a {system redesign|cache_redesign} that significantly improved system performance by reducing cache data staleness ratio by {86.77%|staleness}, achieved through the strategic overhaul of schema design and messaging strategies.",
         "Implemented an innovative {cache invalidation and printing feature in SDBG <GO>|sdbg} using messaging queues/{MBUS}, BAS clients/{JS}, and services/{C++|cpp}, which is being used by {>1000 internal engineers|sdbg_engineers}.",
@@ -211,6 +235,20 @@ window.RESUME = {
       id: "humanapi", company: "Human API", short: "Human API", abbr: "Human API", title: "Software Engineer, Data",
       start: "2021-05", end: "2022-06", location: "San Francisco, CA", kind: "engineer",
       primary: "humanapi_infra",
+      logo: "logos/co-humanapi.png",
+      dashboard: {
+        tool: "airflow", dag: "health_data_pipelines", tags: ["streaming", "batch"],
+        levels: [
+          [{ id: "consume_kafka", op: "PythonOperator", skill: "kafka" }, { id: "consume_rabbitmq", op: "PythonOperator", skill: "rabbitmq" }],
+          [{ id: "parse_records", op: "SparkSubmitOperator", skill: "pyspark" }],
+          [{ id: "transform", op: "DatabricksSubmitRunOperator", skill: "databricks" }],
+          [{ id: "data_quality_checks", op: "PythonOperator" }],
+          [{ id: "load_mongodb", op: "PythonOperator", skill: "mongodb" }, { id: "load_sql_server", op: "PythonOperator", skill: "sqlserver" }],
+          [{ id: "refresh_looker", op: "PythonOperator", skill: "looker" }],
+        ],
+        outcomes: ["parsers", "endpoints", "savings"],
+        skills: ["airflow"],
+      },
       bullets: [
         "Designed {distributed data infrastructure and pipelines|humanapi_infra} with {Databricks} and {AWS} services, simultaneously managed company-wide data quality, guaranteeing data accuracy and consistency.",
         "Improved the efficiency of the streaming and batch pipelines by parsing terabytes of data, developing {>5|endpoints} additional API endpoints on {MongoDB} and {SQL Server|sqlserver}, and deploying {>10 data parsers|parsers} into production.",
@@ -222,6 +260,19 @@ window.RESUME = {
       id: "centralsquare", company: "CentralSquare Technologies", short: "CentralSquare", abbr: "CentralSq", title: "Software Engineer, QA",
       start: "2019-04", end: "2021-05", location: "Remote, US", kind: "engineer",
       primary: "cs_pipelines",
+      logo: "logos/co-centralsquare.svg", mark: "logos/co-centralsquare-mark.svg",
+      dashboard: {
+        tool: "sisense", title: "CrimeView migration & data quality",
+        widgets: [
+          { title: "Records migrated", metric: "records" },
+          { title: "Data pipelines", value: "3", sub: "SQL Server · S3" },
+          { title: "Tables designed", metric: "tables" },
+          { title: "Sources connected", metric: "sources" },
+          { title: "Quality dashboards", metric: "dashboards", sub: "with alerts" },
+          { title: "Issues pinpointed", metric: "issues" },
+        ],
+        skills: ["sisense"],
+      },
       bullets: [
         "In charge of {3 data pipelines|cs_pipelines} with {SQL Server|sqlserver}, {S3} and migrated {>250k records|records} into the CrimeView database.",
         "Designed data schema, built {>15 tables|tables} and performed {data modeling|sisense_model} cooperatively with developers in {Sisense} by connecting {>5 data sources|sources} to serve data analytics purposes and machine learning pipelines.",
