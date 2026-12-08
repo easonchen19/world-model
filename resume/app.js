@@ -508,9 +508,10 @@
         <button class="clip-hit" data-action="clip-play" aria-label="Play video"></button>
         <span class="clip-big" aria-hidden="true">${ICON.play}</span>
         <button class="clip-sound" data-action="clip-sound"></button>
+        ${c.ai ? `<span class="clip-ai" data-tip="Rendered by AI from a script ${esc(FIRST)} wrote">AI-generated</span>` : ''}
         <div class="clip-bar" data-action="clip-seek" aria-hidden="true"><i></i></div>
       </div>
-      <figcaption><b>${v === 'overview' ? `Meet ${esc(FIRST)}` : `In ${esc(FIRST)}’s words`}</b><span>${mmss(c.duration)}</span>${c.captions ? '<button class="clip-txb" data-action="clip-tx" aria-expanded="false">Transcript</button>' : ''}</figcaption>
+      <figcaption><b>${c.ai ? `${esc(FIRST)}’s AI twin` : v === 'overview' ? `Meet ${esc(FIRST)}` : `In ${esc(FIRST)}’s words`}</b><span>${mmss(c.duration)}</span>${c.captions ? '<button class="clip-txb" data-action="clip-tx" aria-expanded="false">Transcript</button>' : ''}</figcaption>
       <div class="clip-tx" hidden></div>`;
     const video = $('video', node), bar = $('.clip-bar i', node), snd = $('.clip-sound', node), hit = $('.clip-hit', node);
     const p = { v, node, video };

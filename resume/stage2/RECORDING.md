@@ -1,34 +1,67 @@
-# Stage 2: recording the clips
+# Stage 2: the video clips
 
 Each clip belongs to one panel view (`overview`, `role:bloomberg`, `metric:staleness` …).
 When a clip exists, hovering that highlight plays it in the panel: muted, with captions, until
-the visitor clicks once for sound. A view without a clip looks exactly as it does today, so record
-in any order and ship whatever is ready.
+the visitor clicks once for sound. A view without a clip looks exactly as it does today, so make
+clips in any order and ship whatever is ready.
 
-## Workflow
+There are two ways to make a clip, and they mix freely. Film the intro yourself, for example, and
+render the deep dives with your AI twin. The scripts at the bottom of this file feed both.
 
-1. Record a take (setup below). Keep raw files in `resume/stage2/raw/`, which git ignores, or anywhere outside the repo.
+**One-time fix on this Mac:** your ffmpeg is installed but fails to start because a library is
+missing. Both routes need it. Repair it with `brew upgrade ffmpeg`.
+
+## Route A: record it yourself
+
+1. Record a take (camera setup below). Keep raw files in `resume/stage2/raw/`, which git ignores, or anywhere outside the repo.
 2. Prepare it. From the repo root:
    ```
    python3 resume/stage2/prep_clip.py resume/stage2/raw/bloomberg.mov role:bloomberg --from 0:02 --to 0:44
    ```
    This writes `resume/media/role-bloomberg.mp4`, `.jpg` and `.vtt`, and updates `media/clips.js`.
-   A re-take with the same view id replaces the old clip.
-3. Preview: `python3 -m http.server 8765` from the repo root, then open
-   http://localhost:8765/resume/#role:bloomberg
-4. Commit `resume/media/` and push. The site updates on deploy.
+   A re-take with the same view id replaces the old clip, including an AI one.
+3. Captions matter, because hover playback is muted. Either export an `.srt` from your recorder
+   (Descript, CapCut, Riverside and Loom all can) and pass `--captions take.srt`, or install a
+   transcriber once with `pip install openai-whisper`. The script then captions every clip
+   automatically, primed with your company and tool names. Read the `.vtt` afterwards: proper nouns
+   like SDBG, MBUS and GUTS are where transcription slips.
 
-To remove a clip, delete its three files from `resume/media/` and run `prep_clip.py --rebuild`.
+## Route B: render it with your AI twin (HeyGen)
 
-**One-time fixes on this Mac**
-- Your ffmpeg is installed but fails to start because a library is missing. Repair it with `brew upgrade ffmpeg`.
-- Captions matter, because hover playback is muted. Either export an `.srt` from your recorder
-  (Descript, CapCut, Riverside and Loom all can) and pass `--captions take.srt`, or install a
-  transcriber once with `pip install openai-whisper`. The script then captions every clip
-  automatically, primed with your company and tool names. Read the `.vtt` afterwards: proper nouns
-  like SDBG, MBUS and GUTS are where transcription slips.
+**Once:**
+1. In HeyGen, create a digital twin: Avatars › Create › Digital twin. Upload about two minutes of
+   you talking to camera (the camera setup below applies), plus the consent clip HeyGen asks for.
+   Cloning your voice is optional, because the twin's own voice works too.
+2. Create an API key in HeyGen › Settings › API, and add API credit. API usage is pay as you go,
+   separate from app plans.
+3. Create `resume/stage2/.env` (git ignores it, so the key never reaches the public repo):
+   ```
+   HEYGEN_API_KEY=your-key
+   ```
+4. Run `python3 resume/stage2/gen_clip.py --setup`. It lists your avatars and voices and prints the
+   `HEYGEN_AVATAR_ID` (and `HEYGEN_VOICE_ID`) lines to add to `.env`.
 
-## Setup (10 minutes, once)
+**Each time:**
+- Fill in the [brackets] in a script below. Scripts that still have one are skipped.
+- `python3 resume/stage2/gen_clip.py --list` shows every script and what would happen to it.
+- `python3 resume/stage2/gen_clip.py role:bloomberg` renders one clip. It shows the estimated cost
+  and asks before spending anything. Render one, watch it, then run `--all` for the rest.
+- Rendering takes HeyGen several minutes per clip, and the clips render in parallel. Captions come
+  back with the video.
+- Editing a script and running again re-renders only what changed. A view that has your own
+  recording is never replaced unless you pass `--force`.
+- The player labels these clips "AI-generated", with your name and "AI twin" under the video.
+
+**Writing for an AI voice:** write numbers the way you'd say them, and listen to how the first
+render says acronyms such as SDBG and MBUS. If one comes out wrong, spell it out in the script.
+
+## Either way
+
+- Preview: `python3 -m http.server 8765` from the repo root, then open http://localhost:8765/resume/#role:bloomberg
+- Publish: commit `resume/media/` and push. The site updates on deploy.
+- Remove a clip: delete its files in `resume/media/` (`.mp4`, `.jpg`, `.vtt`, `.ai.txt`) and run `prep_clip.py --rebuild`.
+
+## Camera setup (10 minutes, once)
 
 - **Framing.** Landscape 16:9, 1080p, 30 fps. An iPhone on a stand is plenty. Frame chest-up,
   eyes about a third of the way down the frame.
@@ -43,6 +76,7 @@ To remove a clip, delete its three files from `resume/media/` and run `prep_clip
 
 The first six cover every hover target that matters most. The rest are bonuses.
 Every number below matches the resume. Lines in [brackets] are yours to fill in or cut.
+The generator reads each heading's view id (in backticks) and the `>` lines under it, so keep that shape.
 
 ### 1 · `overview` (60 s): the intro, played from the landing panel
 > Hi, I'm Eason. I build data and AI systems, and lately, companies.
@@ -83,7 +117,7 @@ Every number below matches the resume. Lines in [brackets] are yours to fill in 
 > At Human API [the company in one phrase] I was a data engineer. I designed distributed data
 > infrastructure and pipelines on Databricks and AWS, streaming and batch, and owned data quality
 > across the company. I deployed more than ten data parsers to production and added five-plus API
-> endpoints on MongoDB and SQL Server. Making that pipeline more efficient saved over $250k in a
+> endpoints on MongoDB and SQL Server. Making that pipeline more efficient saved over $250,000 in a
 > single quarter and brought in additional revenue.
 
 ### 6 · `role:centralsquare` (30 s)
@@ -105,7 +139,7 @@ Every number below matches the resume. Lines in [brackets] are yours to fill in 
 > [what they can now do that they couldn't before]. More than a thousand internal engineers use it.
 
 ### 9 · `metric:savings` (30 s)
-> Over $250k saved in one quarter, plus new revenue, at Human API.
+> Over $250,000 saved in one quarter, plus new revenue, at Human API.
 > [The problem: what was slow or expensive.] I [what you changed: the parsers, the Spark jobs,
 > the endpoints], and the streaming and batch pipelines got faster and cheaper.
 > [Where the savings came from, and where the new revenue came from.]
@@ -122,8 +156,7 @@ a founder asks [a real question], and Jaguar AI answers with what to build, when
 > At Bloomberg I also redesigned how the system distributes messages: high fan-out, reliable
 > delivery, and clients that can join and leave at any time. [Before → after, in one line.]
 
-## Later: an AI replica instead of a camera
+## Stage 3
 
-Tavus or HeyGen can train a replica of you from one ~2-minute consented recording, then render
-every script above without a shoot. The same replica can power Stage 3's live conversational
-version. If you go that way, label those clips as AI-generated on the page.
+The same digital twin can later hold live conversations on this page. HeyGen's real-time product
+(LiveAvatar) would reuse it, or Tavus or Anam would need a twin of their own. We decide when Stage 3 starts.

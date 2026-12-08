@@ -16,3 +16,4 @@ npm-debug.log*
 resume/stage2/raw/
 resume/media/*.tmp.mp4
 __pycache__/
+.env
