@@ -11,3 +11,8 @@ npm-debug.log*
 # Editor
 .vscode/
 .idea/
+
+# Interactive resume: raw video takes stay local (see resume/stage2/RECORDING.md)
+resume/stage2/raw/
+resume/media/*.tmp.mp4
+__pycache__/

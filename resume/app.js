@@ -62,9 +62,10 @@
   const labelOf = (kind, id) => kind === 'skill' ? R.skills[id].label : kind === 'metric' ? `${R.metrics[id].value} ${R.metrics[id].label}` : kind === 'concept' ? R.concepts[id].label : ROLE[id].company;
 
   /* ── bullets ────────────────────────────────────────── */
+  const CLIPS = R.clips || {};   // Stage 2: view id -> video clip (media/clips.js, generated)
   const rich = b => esc(b).replace(TOKEN, (_, t, i) => {
     const id = tokId(t, i);
-    return KIND[id] ? `<span class="k k-${CLS[KIND[id]]}" data-v="${KIND[id]}:${id}" data-k="${id}" tabindex="0" role="button">${t}</span>` : t;
+    return KIND[id] ? `<span class="k k-${CLS[KIND[id]]}${CLIPS[`${KIND[id]}:${id}`] ? ' has-clip' : ''}" data-v="${KIND[id]}:${id}" data-k="${id}" tabindex="0" role="button">${t}</span>` : t;
   });
   const plain = (b, focus) => esc(b).replace(TOKEN, (_, t, i) => (tokId(t, i) === focus ? `<mark>${t}</mark>` : t));
 
@@ -79,7 +80,7 @@
     ].filter(Boolean).join('<span class="sep">◇</span>');
     const roles = R.roles.map(r => `
       <section class="role" data-role="${r.id}" id="role-${r.id}">
-        <div class="role-head" data-v="role:${r.id}" tabindex="0" role="button">
+        <div class="role-head${CLIPS[`role:${r.id}`] ? ' has-clip' : ''}" data-v="role:${r.id}" tabindex="0" role="button">
           <div class="row"><span class="co">${esc(r.company)}</span><span>${fmt(r.start)} – ${fmt(r.end)}</span></div>
           <div class="row it"><span>${esc(r.title)}</span><span>${esc(r.location)}</span></div>
         </div>
@@ -108,7 +109,7 @@
       <span class="lg lg-impact" data-lk="${ids('metric')}"><span class="lg-label">Impact</span></span>
       <span class="lg lg-stack" data-lk="${ids('skill')}"><span class="lg-label">Stack</span></span>
       <span class="lg lg-project" data-lk="${ids('concept')}"><span class="lg-label">Project</span></span>
-      <span class="hint">Hover to preview · click to pin · Esc to reset</span>`;
+      <span class="hint">Hover to preview${Object.keys(CLIPS).length ? ' · <span class="has-clip-key" aria-hidden="true"></span> has video' : ''} · click to pin · Esc to reset</span>`;
   }
 
   /* ── svg helpers ────────────────────────────────────── */
@@ -478,6 +479,127 @@
     return () => stops.forEach(f => f());
   };
 
+  /* ── stage 2 · video clips ──────────────────────────── */
+  // A view with an entry in R.clips gets a player under its title. Hover plays muted with
+  // captions (the browser rule for autoplay); one click turns sound on for the session.
+  const FIRST = R.person.name.split(' ')[0];
+  const clipSlot = v => (CLIPS[v] ? '<div class="clip-slot"></div>' : '');
+  const clipTime = {};          // where each clip was left, so hovering back resumes it
+  let player = null;            // { v, node, video }
+  let sound = false;
+  try { sound = sessionStorage.getItem('resume:sound') === '1'; } catch (_) { /* storage blocked */ }
+  const setSound = on => { sound = on; try { sessionStorage.setItem('resume:sound', on ? '1' : '0'); } catch (_) { /* storage blocked */ } };
+  const ICON = {
+    play: '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8z" fill="currentColor"/></svg>',
+    muted: '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5zM11 6.2l3.4 3.6M14.4 6.2 11 9.8"/></svg>',
+    sound: '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5zM10.6 5.6a3.4 3.4 0 0 1 0 4.8M12.4 3.8a6 6 0 0 1 0 8.4"/></svg>',
+  };
+  const mmss = s => { s = Math.round(s || 0); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+  function buildPlayer(v) {
+    const c = CLIPS[v];
+    const node = document.createElement('figure');
+    node.className = 'clip';
+    node.innerHTML = `
+      <div class="clip-frame"${c.w && c.h ? ` style="aspect-ratio:${c.w}/${c.h}"` : ''}>
+        <video playsinline preload="none"${c.poster ? ` poster="${esc(c.poster)}"` : ''} src="${esc(c.src)}${clipTime[v] ? `#t=${clipTime[v].toFixed(1)}` : ''}">
+          ${c.captions ? `<track kind="captions" srclang="en" label="English" src="${esc(c.captions)}" default>` : ''}
+        </video>
+        <button class="clip-hit" data-action="clip-play" aria-label="Play video"></button>
+        <span class="clip-big" aria-hidden="true">${ICON.play}</span>
+        <button class="clip-sound" data-action="clip-sound"></button>
+        <div class="clip-bar" data-action="clip-seek" aria-hidden="true"><i></i></div>
+      </div>
+      <figcaption><b>${v === 'overview' ? `Meet ${esc(FIRST)}` : `In ${esc(FIRST)}’s words`}</b><span>${mmss(c.duration)}</span>${c.captions ? '<button class="clip-txb" data-action="clip-tx" aria-expanded="false">Transcript</button>' : ''}</figcaption>
+      <div class="clip-tx" hidden></div>`;
+    const video = $('video', node), bar = $('.clip-bar i', node), snd = $('.clip-sound', node), hit = $('.clip-hit', node);
+    const p = { v, node, video };
+    const sync = () => {
+      node.classList.toggle('is-muted', video.muted);
+      snd.innerHTML = video.muted ? `${ICON.muted}<span>Unmute</span>` : ICON.sound;
+      snd.setAttribute('aria-label', video.muted ? 'Turn sound on' : 'Mute');
+      hit.setAttribute('aria-label', video.paused ? 'Play video' : video.muted ? 'Turn sound on' : 'Pause video');
+    };
+    video.addEventListener('playing', () => { node.classList.add('is-playing'); node.classList.remove('is-loading'); sync(); });
+    ['pause', 'ended'].forEach(ev => video.addEventListener(ev, () => { node.classList.remove('is-playing', 'is-loading'); sync(); }));
+    video.addEventListener('waiting', () => node.classList.add('is-loading'));
+    video.addEventListener('volumechange', sync);
+    video.addEventListener('timeupdate', () => { if (video.duration) bar.style.width = `${(100 * video.currentTime) / video.duration}%`; });
+    video.addEventListener('error', () => { if (video.getAttribute('src')) { node.hidden = true; console.warn(`[resume] clip for "${v}" failed to load: ${c.src}`); } });
+    video.muted = !sound;
+    sync();
+    return p;
+  }
+
+  function playClip(p, withSound) {
+    const video = p.video;
+    if (withSound != null) setSound(withSound);
+    video.muted = !sound;
+    if (video.paused) p.node.classList.add('is-loading');
+    video.play().catch(e => {
+      p.node.classList.remove('is-loading');
+      // sound needs a click first in some browsers (Safari): fall back to muted + captions
+      if (e.name === 'NotAllowedError' && !video.muted) { video.muted = true; video.play().catch(() => {}); }
+    });
+  }
+
+  function mountClip(root, v, keep) {
+    const slot = $('.clip-slot', root);
+    if (!slot) return;
+    if (keep) {
+      slot.replaceWith(keep.node);
+      if (keep.wasPlaying && keep.video.paused) keep.video.play().catch(() => {});
+      return;
+    }
+    player = buildPlayer(v);
+    slot.replaceWith(player.node);
+    if (v !== 'overview' && !RM) {   // the landing view waits for a click; the rest play on hover
+      const p = player;                // after a short dwell, so sweeping the cursor stays quiet
+      setTimeout(() => { if (player === p && p.video.paused) playClip(p); }, 350);
+    }
+  }
+
+  function dropPlayer() {
+    if (!player) return;
+    const video = player.video;
+    clipTime[player.v] = video.ended || !video.currentTime ? 0 : video.currentTime;
+    video.pause();
+    video.removeAttribute('src');   // stops the download too
+    video.load();
+    player = null;
+  }
+
+  const CLIP_ACTIONS = {
+    'clip-play'() {           // first click always brings sound; after that it pauses and plays
+      const v = player.video;
+      if (v.paused || v.muted) playClip(player, true);
+      else v.pause();
+    },
+    'clip-sound'() {
+      const v = player.video;
+      if (v.muted) playClip(player, true);
+      else { setSound(false); v.muted = true; }
+    },
+    'clip-seek'(e, a) {
+      const v = player.video, r = a.getBoundingClientRect();
+      if (v.duration) v.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * v.duration;
+    },
+    async 'clip-tx'(e, a) {
+      const box = $('.clip-tx', player.node), open = box.hidden;
+      box.hidden = !open;
+      a.setAttribute('aria-expanded', String(open));
+      if (!open || box.dataset.loaded) return;
+      box.dataset.loaded = '1';
+      box.textContent = 'Loading…';
+      try {
+        const vtt = await (await fetch(CLIPS[player.v].captions)).text();
+        box.textContent = vtt.replace(/\r/g, '').split(/\n{2,}/)
+          .map(cue => cue.split('\n').filter(l => l && !l.includes('-->') && !/^(WEBVTT|NOTE|STYLE|\d+$)/.test(l)).join(' '))
+          .filter(Boolean).join(' ').replace(/<[^>]+>/g, '');
+      } catch (_) { box.textContent = 'Transcript unavailable.'; }
+    },
+  };
+
   /* ── views ──────────────────────────────────────────── */
   const VIEWS = {
     overview() {
@@ -489,6 +611,7 @@
           ${eyebrow('ink-3', 'Interactive resume')}
           <h2 class="ptitle">${esc(p.name)}</h2>
           <p class="psub">${esc(p.headline)}</p>
+          ${clipSlot('overview')}
           <div class="stats">${stat(`${yrs}+`, 'years shipping')}${stat(String(R.roles.length), 'companies')}${stat(String(R.roles.filter(r => r.kind === 'founder').length), 'startups founded')}${stat(String(Object.keys(R.skills).length), 'technologies')}</div>
           <section class="card"><h3>Where I've built</h3><div class="cos">${R.roles.map(r => `<button class="co-tile${r.logoShape === 'square' ? ' square' : ''}" data-v="role:${r.id}" data-tip="<b>${esc(r.company)}</b><br><span class='m'>${esc(r.title)}</span>">${r.logo ? `<img src="${esc(r.logo)}" alt="${esc(r.company)}">` : `<b>${esc(r.short)}</b>`}${r.logoShape === 'square' ? `<span>${esc(r.short)}</span>` : ''}</button>`).join('')}</div></section>
           <section class="card"><h3>Career timeline</h3><div class="chart-host" data-chart="gantt"></div></section>
@@ -508,6 +631,7 @@
           ${eyebrow('stack', `Experience · ${r.kind === 'founder' ? 'Founder' : 'Engineering'}`)}
           <div class="ident">${coLogo(r)}<div><h2 class="ptitle">${esc(r.company)}</h2><p class="psub">${esc(r.title)}</p></div></div>
           <div class="meta">${fmt(r.start)} – ${fmt(r.end)} · ${span(months(r))} · ${esc(r.location)}${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(new URL(r.url).host.replace(/^www\./, ''))} ↗</a>` : ''}</div>
+          ${clipSlot(`role:${id}`)}
           ${roleMetrics[id].length && (!r.dashboard || r.dashboard.tool === 'site') ? `<div class="tiles in-card">${roleMetrics[id].map(m => tile(m, false)).join('')}</div>` : ''}
           ${dashCard(r)}
           ${diagramCard(r.primary, `How it fits together · ${R.concepts[r.primary].label}`)}
@@ -530,6 +654,7 @@
           ${eyebrow('stack', `Stack · ${groupOf(id).label}`)}
           <div class="ident">${skillIcon(id, 'lg')}<div><h2 class="ptitle">${esc(s.label)}</h2><p class="psub">Named in ${roles.length} role${roles.length > 1 ? 's' : ''} · ${span(total)} in those roles</p></div></div>
           ${s.note ? `<div class="meta">${esc(s.note)}</div>` : ''}
+          ${clipSlot(`skill:${id}`)}
           ${dashRolesFor(id).map(dashCard).join('')}
           <section class="card"><h3>Where it shows up</h3><div class="chart-host" data-chart="gantt"></div></section>
           <section class="card"><h3>Mentioned in</h3>${mentions.map(p => quote(p.role, p.bi, id, 'skill')).join('')}</section>
@@ -547,6 +672,7 @@
         html: `
           ${eyebrow('impact', `Impact · ${r.company}`)}
           <div class="hero"><span class="hv" data-count="${esc(m.value)}">${esc(m.value)}</span><span class="hl">${esc(m.label)}</span></div>
+          ${clipSlot(`metric:${id}`)}
           ${vizTitle ? `<section class="card"><h3>${esc(vizTitle)}</h3><div class="chart-host" data-chart="viz"></div></section>` : ''}
           <section class="card"><h3>In context</h3>${quote(pl.role, pl.bi, id, 'metric')}</section>
           ${m.concept ? diagramCard(m.concept, `Behind the number · ${R.concepts[m.concept].label}`) : ''}
@@ -572,6 +698,7 @@
           ${eyebrow('project', `Project${r ? ' · ' + r.company : ''}`)}
           <h2 class="ptitle">${esc(c.label)}</h2>
           ${r ? `<p class="psub">${esc(r.title)} · ${fmt(r.start)} – ${fmt(r.end)}</p>` : ''}
+          ${clipSlot(`concept:${id}`)}
           ${diagramCard(id, 'How it fits together')}
           ${metrics.length ? `<div class="tiles in-card">${metrics.map(k => tile(k, false)).join('')}</div>` : ''}
           ${pl ? `<section class="card"><h3>In context</h3>${quote(pl.role, pl.bi, id, 'concept')}</section>` : ''}
@@ -601,14 +728,19 @@
     });
   }
 
+  const isView = v => { const [kind, id] = v.split(':'); return !!VIEWS[kind] && (kind === 'overview' || (kind === 'role' ? !!ROLE[id] : KIND[id] === kind)); };
+
   function show(v, force) {
-    const [kind, id] = v.split(':');
-    if (!VIEWS[kind] || (kind !== 'overview' && !(kind === 'role' ? ROLE[id] : KIND[id] === kind))) return;
+    if (!isView(v)) return;
     if (v === current && !force) return;
+    const [kind, id] = v.split(':');
+    const keep = player && player.v === v ? player : null;   // a re-render of the same view keeps its clip playing
+    if (keep) keep.wasPlaying = !keep.video.paused; else dropPlayer();
     current = v;
     if (cleanup) cleanup();
     const view = VIEWS[kind](id);
     pb.innerHTML = `<div class="view">${view.html}</div>`;
+    mountClip(pb, v, keep);
     pb.scrollTop = 0;
     $('#crumb-cur').textContent = view.crumb;
     panel.classList.toggle('is-overview', kind === 'overview');
@@ -657,7 +789,7 @@
 
   const backdrop = $('.backdrop');
   const openSheet = () => { if (MOBILE.matches) { panel.classList.add('open'); backdrop.classList.add('show'); } };
-  const closeSheet = () => { panel.classList.remove('open'); backdrop.classList.remove('show'); };
+  const closeSheet = () => { panel.classList.remove('open'); backdrop.classList.remove('show'); if (player && MOBILE.matches) player.video.pause(); };
   const reset = () => {
     if (paper.contains(document.activeElement)) document.activeElement.blur();
     show('overview'); setPinned(false);
@@ -668,6 +800,7 @@
     pin: () => setPinned(!pinned),
     close: closeSheet,
     dashboard: () => { show('overview'); openSheet(); },
+    ...CLIP_ACTIONS,
   };
 
   /* ── events ─────────────────────────────────────────── */
@@ -702,7 +835,7 @@
 
   document.addEventListener('click', e => {
     const a = e.target.closest('[data-action]');
-    if (a) { ACTIONS[a.dataset.action](); return; }
+    if (a) { if (player || !a.dataset.action.startsWith('clip-')) ACTIONS[a.dataset.action](e, a); return; }
     const g = e.target.closest('[data-goto]');
     if (g) { reveal(document.getElementById(g.dataset.goto)); return; }
     const t = e.target.closest('[data-v]');
@@ -735,10 +868,12 @@
 
   new ResizeObserver(() => { if (current && Math.abs(pb.clientWidth - lastW) > 8) show(current, true); }).observe(pb);
   MOBILE.addEventListener('change', () => { closeSheet(); applyLight(lightFor(current)); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && player) player.video.pause(); });
 
   /* ── boot ───────────────────────────────────────────── */
   renderPaper();
   renderLegend();
+  Object.keys(CLIPS).forEach(v => { if (!isView(v)) console.warn(`[resume] clip "${v}" matches no view in data.js`); });
   show('overview');
   const openFromHash = () => {
     const deep = decodeURIComponent(location.hash.slice(1));
